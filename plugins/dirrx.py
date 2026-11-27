@@ -830,7 +830,7 @@ class DirectumRX:
 
     def add_doc_version(self, requisites, data_format, data, lead_doc=None, doc_id=None):
         doc = self._service.entities['IAddendums']() if not doc_id \
-            else self.search('IAddendums', f"Id eq {doc_id}", raw=False, expand="Versions")[0]
+            else self.search('IAddendums', f"Id eq {doc_id}", raw=False)[0]
         doc_date = datetime.datetime(requisites.date.year, requisites.date.month, requisites.date.day) \
             if isinstance(requisites.date, (XSDDate, xsd.Date)) else requisites.date
         doc.Name = self.adopt_str("%s%s%s" % (
@@ -853,9 +853,10 @@ class DirectumRX:
             if not res:
                 res = self.search("IAssociatedApplications", "Extension eq 'txt'", raw=False)
             ver_num = 1
+            vers = self.search("IAddendums", "Id eq %s" % doc.Id, expand="Versions")[0]
             if doc.HasVersions:
-                for ver in doc.Versions:
-                    if ver.Number >= ver_num: ver_num = ver.Number + 1
+                for ver in vers["Versions"]:
+                    if ver["Number"] >= ver_num: ver_num = ver["Number"] + 1
             self._service.default_context.connection.execute_post(
                 f"{doc.__odata__.instance_url}/Versions",
                 #{"Number": 1, "AssociatedApplication": {"Id": res[0].Id}}
@@ -874,7 +875,7 @@ class DirectumRX:
         except ODataError:
             logging.error("Ошибка сохранения документа %s № %s от %s" % (requisites.title, requisites.number,
                                                                          requisites.date.strftime('%d.%m.%Y')))
-            self._service.delete(doc)
+            if not doc_id: self._service.delete(doc)
             raise
         return doc.Id
 
